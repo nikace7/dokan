@@ -73,6 +73,32 @@ class StockLevelSerializer(CostAwareSerializer):
         return image.url if image else None
 
 
+class SizeStockSerializer(serializers.Serializer):
+    """One size × colour of an item, annotated by ``list_item_stock``."""
+
+    variant = serializers.UUIDField(source="pk")
+    sku = serializers.CharField()
+    size = serializers.CharField()
+    color = serializers.CharField()
+    qty_on_hand = serializers.DecimalField(max_digits=24, decimal_places=3, source="stock_qty")
+    is_low = serializers.BooleanField(source="stock_is_low")
+
+
+class ItemStockSerializer(serializers.Serializer):
+    """One card on the stock screen: an item, its total and its sizes."""
+
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+    name_np = serializers.CharField(allow_null=True)
+    image_url = serializers.SerializerMethodField()
+    qty_on_hand = serializers.DecimalField(max_digits=24, decimal_places=3, source="stock_qty")
+    stock_status = serializers.CharField(help_text="out, low or ok")
+    sizes = SizeStockSerializer(source="stock_sizes", many=True)
+
+    def get_image_url(self, obj: Any) -> str | None:
+        return obj.image.url if obj.image else None
+
+
 class StockSummarySerializer(serializers.Serializer):
     """Tenant-wide current stock totals; valuation is cost-permission protected."""
 
