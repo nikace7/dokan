@@ -17,6 +17,7 @@ import type { StockLevel } from '@/features/inventory/api';
 import { OpeningStockDialog } from '@/features/inventory/OpeningStockDialog';
 import { StockOperationDialog } from '@/features/inventory/StockOperationDialog';
 import { StockSummary } from '@/features/inventory/StockSummary';
+import { Pagination, QueryError } from '@/features/inventory/ui';
 import { VariantStockInfo } from '@/features/inventory/VariantStockInfo';
 import { ReportTable } from '@/features/reports/ui';
 import type { ReportColumn } from '@/features/reports/ui';
@@ -353,48 +354,4 @@ function levelVariant(level: StockLevel): PickedVariant {
     minPrice: null,
     maxPrice: null,
   };
-}
-
-function QueryError({ error, fallback }: { error: unknown; fallback: string }) {
-  return (
-    <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
-      {error instanceof Error ? error.message : fallback}
-    </p>
-  );
-}
-
-interface PaginationProps {
-  meta: { count: number; page: number; total_pages: number } | null | undefined;
-  page: number;
-  setPage: (page: number | ((current: number) => number)) => void;
-}
-
-function Pagination({ meta, page, setPage }: PaginationProps) {
-  const { t } = useTranslation();
-  if (!meta || meta.total_pages <= 1) return null;
-  return (
-    <div className="mt-4 flex items-center justify-between text-sm">
-      <span className="text-muted-foreground">
-        {t('reports.pageInfo', { page: meta.page, pages: meta.total_pages, count: meta.count })}
-      </span>
-      <div className="flex gap-2">
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={page <= 1}
-          onClick={() => setPage((current) => current - 1)}
-        >
-          {t('common.previous')}
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={meta.page >= meta.total_pages}
-          onClick={() => setPage((current) => current + 1)}
-        >
-          {t('common.next')}
-        </Button>
-      </div>
-    </div>
-  );
 }
