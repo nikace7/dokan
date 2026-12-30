@@ -1160,6 +1160,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description GET /inventory/items?branch=&status=out|low|ok&search= — stock per item. */
+        get: operations["inventory_item_stock_list_view_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventory/levels": {
         parameters: {
             query?: never;
@@ -3057,6 +3074,19 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
         };
+        /** @description One card on the stock screen: an item, its total and its sizes. */
+        ItemStock: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            name_np: string | null;
+            readonly image_url: string | null;
+            /** Format: decimal */
+            qty_on_hand: string;
+            /** @description out, low or ok */
+            stock_status: string;
+            sizes: components["schemas"]["SizeStock"][];
+        };
         /** @description Base: drops cost fields for users without pricing.view_cost. */
         ItemVariant: {
             /** Format: uuid */
@@ -4220,6 +4250,17 @@ export interface components {
             name: string;
             values: string[];
             readonly is_active: boolean;
+        };
+        /** @description One size × colour of an item, annotated by ``list_item_stock``. */
+        SizeStock: {
+            /** Format: uuid */
+            variant: string;
+            sku: string;
+            size: string;
+            color: string;
+            /** Format: decimal */
+            qty_on_hand: string;
+            is_low: boolean;
         };
         SmsLog: {
             /** Format: uuid */
@@ -8088,6 +8129,38 @@ export interface operations {
                     "application/json": {
                         data: components["schemas"]["StockCount"];
                         error: null;
+                    };
+                };
+            };
+            /** @description Machine-readable API error. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    inventory_item_stock_list_view_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ItemStock"][];
+                        error: null;
+                        meta: components["schemas"]["PageMeta"];
                     };
                 };
             };
