@@ -37,6 +37,30 @@ export interface StockSummary {
   stock_value?: string;
 }
 
+/** One size × colour on a stock card. */
+export interface SizeStock {
+  variant: string;
+  sku: string;
+  size: string;
+  color: string;
+  qty_on_hand: string;
+  /** At/below the reorder level, or sold out when no level is set. */
+  is_low: boolean;
+}
+
+export type StockStatus = 'out' | 'low' | 'ok';
+
+/** One card on the stock screen: an item with every size it comes in. */
+export interface ItemStock {
+  id: string;
+  name: string;
+  name_np: string | null;
+  image_url: string | null;
+  qty_on_hand: string;
+  stock_status: StockStatus;
+  sizes: SizeStock[];
+}
+
 export interface OpeningStockPayload {
   branch: string;
   variant: string;
@@ -161,6 +185,20 @@ export function listLevels(filters: LevelListFilters = {}): Promise<Page<StockLe
   }
   params.set('limit', '50');
   return authedRequestPage<StockLevel>(`/v1/inventory/levels?${params}`);
+}
+
+/** Stock per item, shortest first — the stock screen's cards. */
+export function listItemStock(filters: {
+  branch?: string;
+  status?: StockStatus;
+  search?: string;
+  page?: number;
+}): Promise<Page<ItemStock>> {
+  const params = new URLSearchParams({ limit: '40', page: String(filters.page ?? 1) });
+  if (filters.branch) params.set('branch', filters.branch);
+  if (filters.status) params.set('status', filters.status);
+  if (filters.search) params.set('search', filters.search);
+  return authedRequestPage<ItemStock>(`/v1/inventory/items?${params}`);
 }
 
 /** Tenant-wide current stock totals across every branch. */

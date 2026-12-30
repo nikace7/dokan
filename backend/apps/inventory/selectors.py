@@ -11,9 +11,10 @@ from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from django.db import models
-from django.db.models import F, QuerySet, Sum
+from django.db.models import Exists, F, OuterRef, Prefetch, Q, QuerySet, Subquery, Sum
 from django.db.models.functions import Coalesce
 
+from apps.catalog.models import Item, ItemVariant
 from apps.inventory.models import (
     StockCount,
     StockLevel,
@@ -112,6 +113,83 @@ def list_levels(
     if not user.has_perm("pricing.view_cost"):
         qs = qs.defer("avg_cost")
     return qs.order_by("variant__sku", "branch__code")
+
+
+def list_item_stock(
+    tenant: "Tenant",
+    *,
+    branch_id: UUID | None = None,
+    status: str = "",
+    search: str = "",
+) -> QuerySet[Item]:
+    """One row per item with its total stock and per-size breakdown, shortest first.
+
+    A size is low at or below the item's reorder level; with no reorder level
+    set it is low once sold out. Sizes that never held stock are not low —
+    the size matrix creates combinations a shop may never buy. ``status`` is
+    ``out`` (nothing left), ``low`` (some size low) or ``ok``.
+    """
+    levels = StockLevel.objects.filter(tenant=tenant)
+    if branch_id:
+        levels = levels.filter(branch_id=branch_id)
+    qty_field = models.DecimalField(max_digits=24, decimal_places=3)
+    zero = models.Value(Decimal("0"), output_field=qty_field)
+
+    def total(group: str, outer: str) -> Coalesce:
+        rows = levels.filter(**{group: OuterRef(outer)}).order_by().values(group)
+        return Coalesce(
+            Subquery(rows.annotate(total=Sum("qty_on_hand")).values("total")),
+            zero,
+            output_field=qty_field,
+        )
+
+    low_levels = levels.filter(variant__is_active=True).filter(
+        qty_on_hand__lte=Coalesce(F("variant__item__reorder_level"), zero)
+    )
+    sizes = (
+        ItemVariant.objects.filter(tenant=tenant)
+        .annotate(
+            stock_qty=total("variant_id", "pk"),
+            stock_is_low=Exists(low_levels.filter(variant_id=OuterRef("pk"))),
+        )
+        .filter(Q(is_active=True) | Q(stock_qty__gt=0))
+        .order_by("color", "created_at", "size")
+    )
+    qs = (
+        Item.objects.filter(tenant=tenant)
+        .annotate(stock_qty=total("variant__item_id", "pk"))
+        .filter(Q(is_active=True) | Q(stock_qty__gt=0))
+        .filter(Exists(ItemVariant.objects.filter(tenant=tenant, item_id=OuterRef("pk"))))
+        .annotate(
+            stock_status=models.Case(
+                models.When(stock_qty__lte=0, then=models.Value("out")),
+                models.When(
+                    Exists(low_levels.filter(variant__item_id=OuterRef("pk"))),
+                    then=models.Value("low"),
+                ),
+                default=models.Value("ok"),
+                output_field=models.CharField(),
+            ),
+            stock_rank=models.Case(
+                models.When(stock_status="out", then=models.Value(0)),
+                models.When(stock_status="low", then=models.Value(1)),
+                default=models.Value(2),
+                output_field=models.IntegerField(),
+            ),
+        )
+    )
+    if status:
+        qs = qs.filter(stock_status=status)
+    if search:
+        matching_sku = ItemVariant.objects.filter(
+            tenant=tenant, item_id=OuterRef("pk"), sku__icontains=search
+        )
+        qs = qs.filter(
+            Q(name__icontains=search) | Q(name_np__icontains=search) | Exists(matching_sku)
+        )
+    return qs.order_by("stock_rank", "stock_qty", "name", "pk").prefetch_related(
+        Prefetch("variants", queryset=sizes, to_attr="stock_sizes")
+    )
 
 
 def list_movements(

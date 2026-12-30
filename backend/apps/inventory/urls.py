@@ -18,6 +18,7 @@ from apps.inventory.ops_views import (
 )
 from apps.inventory.views import (
     AdjustmentView,
+    ItemStockListView,
     LevelListView,
     MovementListView,
     OpeningStockView,
@@ -29,6 +30,7 @@ app_name = "inventory"
 
 urlpatterns = [
     path("inventory/summary", StockSummaryView.as_view(), name="stock-summary"),
+    path("inventory/items", ItemStockListView.as_view(), name="item-stock-list"),
     path("inventory/levels", LevelListView.as_view(), name="level-list"),
     path("inventory/movements", MovementListView.as_view(), name="movement-list"),
     path("inventory/opening", OpeningStockView.as_view(), name="opening"),
