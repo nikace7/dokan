@@ -18,6 +18,7 @@ from apps.catalog.models import ItemVariant
 from apps.inventory import selectors, services
 from apps.inventory.serializers import (
     AdjustmentSerializer,
+    ItemStockSerializer,
     OpeningStockSerializer,
     StockLevelSerializer,
     StockMovementSerializer,
@@ -116,6 +117,23 @@ class LevelListView(_InventoryAPIView):
             search=request.query_params.get("search", ""),
         )
         return self._paginated(request, qs, StockLevelSerializer)
+
+
+class ItemStockListView(_InventoryAPIView):
+    """GET /inventory/items?branch=&status=out|low|ok&search= — stock per item."""
+
+    schema_contract: ClassVar[dict[str, Any]] = {
+        "GET": operation(response=ItemStockSerializer, response_many=True, paginated=True),
+    }
+
+    def get(self, request: Request) -> Response:
+        qs = selectors.list_item_stock(
+            require_request_tenant(request),
+            branch_id=_uuid_param(request, "branch"),
+            status=request.query_params.get("status", ""),
+            search=request.query_params.get("search", ""),
+        )
+        return self._paginated(request, qs, ItemStockSerializer)
 
 
 class StockSummaryView(_InventoryAPIView):
