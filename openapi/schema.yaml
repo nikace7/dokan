@@ -3690,6 +3690,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/inventory/items:
+    get:
+      operationId: inventory_item_stock_list_view_get
+      description: GET /inventory/items?branch=&status=out|low|ok&search= — stock
+        per item.
+      tags:
+      - v1
+      security:
+      - TenantBearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ItemStock'
+                  error:
+                    type: 'null'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+          description: ''
+        default:
+          description: Machine-readable API error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
   /api/v1/inventory/levels:
     get:
       operationId: inventory_level_list_view_get
@@ -8913,6 +8948,43 @@ components:
       - rate_type_code
       - scope
       - target_label
+    ItemStock:
+      type: object
+      description: 'One card on the stock screen: an item, its total and its sizes.'
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        name_np:
+          type:
+          - string
+          - 'null'
+        image_url:
+          type:
+          - string
+          - 'null'
+          readOnly: true
+        qty_on_hand:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,21}(?:\.\d{0,3})?$
+        stock_status:
+          type: string
+          description: out, low or ok
+        sizes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SizeStock'
+      required:
+      - id
+      - image_url
+      - name
+      - name_np
+      - qty_on_hand
+      - sizes
+      - stock_status
     ItemVariant:
       type: object
       description: 'Base: drops cost fields for users without pricing.view_cost.'
@@ -12024,6 +12096,32 @@ components:
       - is_active
       - name
       - values
+    SizeStock:
+      type: object
+      description: One size × colour of an item, annotated by ``list_item_stock``.
+      properties:
+        variant:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        size:
+          type: string
+        color:
+          type: string
+        qty_on_hand:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,21}(?:\.\d{0,3})?$
+        is_low:
+          type: boolean
+      required:
+      - color
+      - is_low
+      - qty_on_hand
+      - size
+      - sku
+      - variant
     SmsLog:
       type: object
       properties:
