@@ -34,19 +34,23 @@ function me(permissions: string[]) {
   };
 }
 
-const level = {
-  id: 'level-1',
-  branch: 'branch-1',
-  branch_code: 'MAIN',
-  variant: 'variant-1',
-  variant_sku: 'SHIRT-M',
-  item_name: 'Oxford Shirt',
+const size = (variant: string, name: string, qty: string, isLow = false) => ({
+  variant,
+  sku: `SHIRT-${name}`,
+  size: name,
+  color: 'Blue',
+  qty_on_hand: qty,
+  is_low: isLow,
+});
+
+const shirt = {
+  id: 'item-1',
+  name: 'Oxford Shirt',
+  name_np: null,
   image_url: null as string | null,
   qty_on_hand: '8.000',
-  qty_reserved: '0.000',
-  reorder_level: null as string | null,
-  is_low: false,
-  updated_at: '2026-08-05T00:00:00Z',
+  stock_status: 'ok',
+  sizes: [size('variant-1', 'M', '8.000')],
 };
 
 const movement = {
@@ -78,7 +82,7 @@ function renderPage() {
   );
 }
 
-function mockBase(permissions: string[], levels: (typeof level)[] = [level]) {
+function mockBase(permissions: string[], items: (typeof shirt)[] = [shirt]) {
   fetchMock.mockImplementation(async (input, init) => {
     const url = String(input);
     if (url.includes('/v1/auth/me')) return envelope(me(permissions));
@@ -90,7 +94,8 @@ function mockBase(permissions: string[], levels: (typeof level)[] = [level]) {
         ...(permissions.includes('pricing.view_cost') ? { stock_value: '1900.00' } : {}),
       });
     }
-    if (url.includes('/v1/inventory/levels')) return envelope(levels);
+    if (url.includes('/v1/inventory/items')) return envelope(items);
+    if (url.includes('/v1/inventory/levels')) return envelope([]);
     if (url.includes('/v1/inventory/movements')) return envelope([movement]);
     if (url.includes('/v1/branches')) {
       return envelope([{ id: 'branch-1', code: 'MAIN', name: 'Main', is_default: true }]);
@@ -114,10 +119,7 @@ function mockBase(permissions: string[], levels: (typeof level)[] = [level]) {
         },
       ]);
     }
-    if (
-      (url.includes('/v1/inventory/adjustments') || url.includes('/v1/inventory/write-offs')) &&
-      init?.method === 'POST'
-    ) {
+    if (/inventory\/(adjustments|write-offs|opening)/.test(url) && init?.method === 'POST') {
       return envelope({
         ...movement,
         id: 'movement-new',
@@ -129,7 +131,7 @@ function mockBase(permissions: string[], levels: (typeof level)[] = [level]) {
 }
 
 async function pickVariant() {
-  // Scope to the operation dialog: level rows are now buttons whose names also
+  // Scope to the operation dialog: stock cards are buttons whose names also
   // match the item name, so an unscoped findByRole would see both.
   const dialog = await screen.findByRole('dialog');
   fireEvent.change(within(dialog).getByLabelText('Search items'), { target: { value: 'shirt' } });
@@ -156,8 +158,7 @@ describe('StockPage', () => {
     mockBase(['stock.view']);
     renderPage();
 
-    // Rows render twice (mobile card + desktop table).
-    expect((await screen.findAllByText('Oxford Shirt')).length).toBeGreaterThan(0);
+    expect(await screen.findByText('Oxford Shirt')).toBeInTheDocument();
     expect(screen.getAllByText('Opening stock').length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Adjust stock' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Write off damage' })).not.toBeInTheDocument();
@@ -223,73 +224,119 @@ describe('StockPage', () => {
     );
   });
 
-  it('renders item photos in level rows, with a placeholder tile when no photo', async () => {
+  it('shows one card per item with its total, sizes and stock state', async () => {
     mockBase(
       ['stock.view'],
       [
-        { ...level, image_url: '/media/items/shirt.jpg' },
         {
-          ...level,
-          id: 'level-2',
-          variant: 'variant-2',
-          item_name: 'Plain Tee',
-          variant_sku: 'TEE-L',
-        },
-      ],
-    );
-    renderPage();
-
-    // Rows render twice (mobile card + desktop table), so the photo does too.
-    expect((await screen.findAllByRole('img', { name: 'Oxford Shirt' })).length).toBe(2);
-    // image_url null → aria-hidden placeholder tile, never an <img>.
-    expect(screen.getAllByText('Plain Tee').length).toBeGreaterThan(0);
-    expect(screen.queryByRole('img', { name: 'Plain Tee' })).not.toBeInTheDocument();
-  });
-
-  it('flags low rows with a warning chip, keeps out-of-stock destructive, healthy rows bare', async () => {
-    mockBase(
-      ['stock.view'],
-      [
-        { ...level, is_low: true, reorder_level: '10.000' },
-        {
-          ...level,
-          id: 'level-2',
-          variant: 'variant-2',
-          item_name: 'Plain Tee',
-          variant_sku: 'TEE-L',
-        },
-        {
-          ...level,
-          id: 'level-3',
-          variant: 'variant-3',
-          item_name: 'Worn Belt',
-          variant_sku: 'BELT-M',
+          ...shirt,
+          id: 'item-2',
+          name: 'Worn Belt',
           qty_on_hand: '0.000',
-          is_low: true,
-          reorder_level: '5.000',
+          stock_status: 'out',
+          sizes: [size('variant-2', 'S', '0.000', true)],
+        },
+        {
+          ...shirt,
+          qty_on_hand: '14.000',
+          stock_status: 'low',
+          sizes: [
+            size('variant-3', 'M', '12.000'),
+            { ...size('variant-4', 'M', '1.000'), color: 'Red' },
+            size('variant-5', 'L', '1.000', true),
+          ],
         },
       ],
     );
     renderPage();
 
-    await screen.findAllByText('Worn Belt');
-    // Low row: one chip in the mobile card + one in the desktop flag cell.
-    expect(screen.getAllByText('Low').length).toBe(2);
-    // qty 0 wins over the low flag — destructive badge, no "Low" chip for it.
-    expect(screen.getAllByText('Out of stock').length).toBe(2);
+    const belt = await screen.findByRole('button', { name: /Worn Belt/ });
+    expect(belt).toHaveTextContent('Out of stock');
+    const card = screen.getByRole('button', { name: /Oxford Shirt/ });
+    expect(card).toHaveTextContent('Some sizes low');
+    expect(card).toHaveTextContent('14pieces left');
+    // Both colours of M share one chip.
+    expect(card).toHaveTextContent('M 13L 1');
+    expect(card).not.toHaveTextContent('SHIRT-');
   });
 
-  it('opens the variant stock dialog from a level row', async () => {
+  it('asks the server for only the items that ran out', async () => {
     mockBase(['stock.view']);
     renderPage();
 
-    const rowButtons = await screen.findAllByRole('button', { name: /Oxford Shirt/ });
-    fireEvent.click(rowButtons[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Out of stock' }));
 
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('MRP')).toBeInTheDocument();
-    expect(within(dialog).getByText('SHIRT-M')).toBeInTheDocument();
-    // VariantStockInfo refetches the level for this branch/variant → on-hand 8.
-    await waitFor(() => expect(within(dialog).getByText('8')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringMatching(/inventory\/items\?.*branch=branch-1&status=out/),
+        expect.anything(),
+      ),
+    );
+  });
+
+  async function openUpdate() {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: /Oxford Shirt/ }));
+    const dialog = within(await screen.findByRole('dialog'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Update M / Blue' }));
+    return dialog;
+  }
+
+  function postedTo(path: string): unknown {
+    const call = fetchMock.mock.calls.find(
+      ([url, init]) => String(url).includes(path) && init?.method === 'POST',
+    );
+    return call ? JSON.parse(String(call[1]?.body)) : undefined;
+  }
+
+  it('adds newly arrived stock with its cost from a card', async () => {
+    mockBase(['stock.view', 'stock.adjust']);
+    const dialog = await openUpdate();
+
+    fireEvent.change(dialog.getByLabelText('How many pieces arrived'), { target: { value: '5' } });
+    fireEvent.change(dialog.getByLabelText('Cost price of one (रू)'), { target: { value: '450' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(postedTo('/v1/inventory/opening')).toEqual({
+        branch: 'branch-1',
+        variant: 'variant-1',
+        qty: '5',
+        unit_cost: '450',
+      }),
+    );
+  });
+
+  it('corrects a count by posting only the difference', async () => {
+    mockBase(['stock.view', 'stock.adjust']);
+    const dialog = await openUpdate();
+
+    fireEvent.click(dialog.getByRole('button', { name: 'Correct the count' }));
+    const count = dialog.getByLabelText('How many are really there');
+    fireEvent.change(count, { target: { value: '8' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(dialog.getByRole('alert')).toHaveTextContent('already the count');
+    expect(postedTo('/v1/inventory/adjustments')).toBeUndefined();
+
+    fireEvent.change(count, { target: { value: '6' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(postedTo('/v1/inventory/adjustments')).toEqual({
+        branch: 'branch-1',
+        variant: 'variant-1',
+        qty_delta: '-2.000',
+        reason: 'Stock count corrected',
+      }),
+    );
+  });
+
+  it('lets a viewer see the sizes but not change them', async () => {
+    mockBase(['stock.view']);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Oxford Shirt/ }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByText('M / Blue')).toBeInTheDocument();
+    expect(dialog.queryByRole('button', { name: /Update/ })).not.toBeInTheDocument();
   });
 });
