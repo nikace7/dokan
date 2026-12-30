@@ -1384,7 +1384,7 @@
       "writeOff": "Write off damage",
       "addOpening": "Add opening stock",
       "searchAria": "Search stock",
-      "searchPlaceholder": "Search by item name or SKU…",
+      "searchPlaceholder": "Search by item name…",
       "levelsError": "Failed to load stock levels.",
       "movementsError": "Failed to load stock movements.",
       "emptyLevels": "No stock yet.",
@@ -1409,9 +1409,6 @@
       "countSame": "That is already the count. Nothing to change.",
       "badNumber": "Enter a valid number.",
       "save": "Save",
-      "low": "Low",
-      "costAmount": "Cost {{amount}}",
-      "reserved": "Reserved {{qty}}",
       "summary": {
         "label": "Shop stock totals",
         "onHand": "Total stock",
@@ -1419,15 +1416,6 @@
         "available": "Available stock",
         "value": "Stock value",
         "loadError": "Failed to load stock totals."
-      },
-      "columns": {
-        "item": "Item",
-        "sku": "SKU",
-        "branch": "Branch",
-        "onHand": "On hand",
-        "reserved": "Reserved",
-        "avgCost": "Avg cost",
-        "flag": "Flag"
       }
     },
     "movements": {
