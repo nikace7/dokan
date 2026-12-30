@@ -1384,7 +1384,7 @@
       "writeOff": "बिग्रिएको कट्टा",
       "addOpening": "सुरुको स्टक थप्नुहोस्",
       "searchAria": "स्टक खोज्नुहोस्",
-      "searchPlaceholder": "वस्तुको नाम वा SKU ले खोज्नुहोस्…",
+      "searchPlaceholder": "वस्तुको नामले खोज्नुहोस्…",
       "levelsError": "स्टक लोड हुन सकेन।",
       "movementsError": "स्टक गतिविधि लोड हुन सकेन।",
       "emptyLevels": "अहिलेसम्म स्टक छैन।",
@@ -1409,9 +1409,6 @@
       "countSame": "गन्ती उही छ। परिवर्तन गर्नु पर्दैन।",
       "badNumber": "सही अंक लेख्नुहोस्।",
       "save": "सेभ गर्नुहोस्",
-      "low": "कम",
-      "costAmount": "लागत {{amount}}",
-      "reserved": "रिजर्भ {{qty}}",
       "summary": {
         "label": "पसलको कुल स्टक",
         "onHand": "कुल स्टक",
@@ -1419,15 +1416,6 @@
         "available": "उपलब्ध स्टक",
         "value": "स्टकको मूल्य",
         "loadError": "कुल स्टक लोड हुन सकेन।"
-      },
-      "columns": {
-        "item": "वस्तु",
-        "sku": "SKU",
-        "branch": "शाखा",
-        "onHand": "स्टक",
-        "reserved": "रिजर्भ",
-        "avgCost": "औसत लागत",
-        "flag": "चिन्ह"
       }
     },
     "movements": {
